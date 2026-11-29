@@ -39,10 +39,11 @@ export function petWeek(now = new Date()) {
   const day = (date.getUTCDay()+6)%7;
   date.setUTCDate(date.getUTCDate()-day);
   const minutes = +parts.hour*60 + +parts.minute;
-  const phase = day===0 && minutes<540 ? 'pending' :
+  const week = date.toISOString().slice(0,10);
+  const phase = week < '2026-11-30' ? 'pending' : day===0 && minutes<540 ? 'pending' :
     day<6 || minutes<540 ? 'submit' :
     minutes<1200 ? 'vote' : 'closed';
-  return { week:date.toISOString().slice(0,10), phase };
+  return { week, phase };
 }
 
 async function transaction(guildId, week, fn) {

@@ -37,8 +37,6 @@
       handleTaskError,
       ErrorCodes
     } from './utils/errorHandler.js';
-    import { initializeMusic } from './services/music/riffySetup.js';
-    import { shutdownMusic } from './services/music/playerHandler.js';
     import pkg from '../package.json' with { type: 'json' };
     import {
       EXPECTED_SCHEMA_VERSION,
@@ -143,8 +141,6 @@
           await this.loadHandlers();
 
           startupLog('Handlers loaded');
-
-          initializeMusic(this);
 
           startupLog('Logging into Discord...');
 
@@ -945,16 +941,6 @@
 
           logger.info(
             '✅ Cron jobs stopped'
-          );
-
-          logger.info(
-            'Stopping music players...'
-          );
-
-          await shutdownMusic(this);
-
-          logger.info(
-            '✅ Music players stopped'
           );
 
           if (this.webServer) {

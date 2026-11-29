@@ -163,11 +163,21 @@ export default {
                                 twitchButton
                             );
                     
+                    const acceptRulesButton = new ButtonBuilder()
+                        .setCustomId(`welcome_accept_rules:${user.id}`)
+                        .setLabel('Ik accepteer de serverregels en ben 18+')
+                        .setEmoji('✅')
+                        .setStyle(ButtonStyle.Success);
+
+                    const acceptanceRow = new ActionRowBuilder()
+                        .addComponents(acceptRulesButton);
+
                     await channel.send({
                         content: messageContent,
                         embeds: [embed],
                         components: [
-                            welcomeButtons
+                            welcomeButtons,
+                            acceptanceRow
                         ]
                     });
                 }
@@ -180,7 +190,8 @@ export default {
 
         if (
             welcomeConfig?.roleIds &&
-            welcomeConfig.roleIds.length > 0
+            welcomeConfig.roleIds.length > 0 &&
+            welcomeConfig.roleIds[0] !== '1225514969270059061'
         ) {
             const delay =
                 welcomeConfig.autoRoleDelay || 0;

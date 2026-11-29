@@ -178,6 +178,15 @@
 
           this.setupCronJobs();
 
+          // Mainly Pets: isolate startup errors from the rest of the bot.
+          try {
+            const { startPetScheduler } = await import('./services/pets/petScheduler.js');
+            startPetScheduler(this);
+            startupLog('🐾 Mainly Pets scheduler started');
+          } catch (error) {
+            logger.error('Failed to start Mainly Pets scheduler:', error);
+          }
+
         } catch (error) {
           logger.error(
             'Failed to start bot:',

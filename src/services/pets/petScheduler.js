@@ -22,6 +22,7 @@ async function tick(client) {
       if (!lock.rows[0].locked) return;
       try {
         const { week, phase } = petWeek();
+        if (week < '2026-11-30') return;
         async function publish(w, kind, payload) {
           const args = [guild.id,w,kind];
           const existing = await db.query('SELECT message_id FROM mainly_pet_announcements WHERE guild_id=$1 AND week=$2 AND phase=$3',args);
@@ -44,7 +45,7 @@ async function tick(client) {
           await disable(week,'submit');
           await publish(week,'vote',marker=>({embeds:[embed('🗳️ De stembussen zijn geopend!','Kies jouw favoriete huisdiertje! Je kunt anoniem stemmen tot vanavond 20:00. 🐾',marker)],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`pet_vote:${week}:page:0`).setLabel('Breng je stem uit').setEmoji('🐾').setStyle(ButtonStyle.Success))]}));
         }
-        const {rows: pending} = await db.query(`SELECT DISTINCT week::text AS week FROM mainly_pet_entries WHERE guild_id=$1 AND week<$2 UNION SELECT week::text FROM mainly_pet_announcements WHERE guild_id=$1 AND week<$2 ORDER BY week`,[guild.id,week]);
+        const {rows: pending} = await db.query(`SELECT DISTINCT week::text AS week FROM mainly_pet_entries WHERE guild_id=$1 AND week<$2 AND week>=DATE '2026-11-30' UNION SELECT week::text FROM mainly_pet_announcements WHERE guild_id=$1 AND week<$2 AND week>=DATE '2026-11-30' ORDER BY week`,[guild.id,week]);
         const weeks = pending.map(r=>r.week);
         if(phase==='closed') weeks.push(week);
         for(const w of weeks) {

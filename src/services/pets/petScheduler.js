@@ -43,7 +43,8 @@ async function tick(client) {
         if (phase==='submit') await publish(week,'submit',marker=>({embeds:[embed('🐾 Mainly Pet of the Week!','Een nieuwe week, een nieuwe kans om jouw huisdiertje in de spotlight te zetten! 💗\n\nStuur jouw favoriete foto in. Aanmelden kan tot zondag 09:00.',marker)],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`pet_submit:${week}`).setLabel('Mijn huisdier aanmelden').setEmoji('📸').setStyle(ButtonStyle.Primary))]}));
         if (phase==='vote') {
           await disable(week,'submit');
-          await publish(week,'vote',marker=>({embeds:[embed('🗳️ De stembussen zijn geopend!','Kies jouw favoriete huisdiertje! Je kunt anoniem stemmen tot vanavond 20:00. 🐾',marker)],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`pet_vote:${week}:page:0`).setLabel('Breng je stem uit').setEmoji('🐾').setStyle(ButtonStyle.Success))]}));
+          const {rows:[count]} = await db.query('SELECT count(*)::int AS total FROM mainly_pet_entries WHERE guild_id=$1 AND week=$2',[guild.id,week]);
+          if(count.total>=2) await publish(week,'vote',marker=>({embeds:[embed('🗳️ De stembussen zijn geopend!','Kies jouw favoriete huisdiertje! Je kunt anoniem stemmen tot vanavond 20:00. 🐾',marker)],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`pet_vote:${week}:page:0`).setLabel('Breng je stem uit').setEmoji('🐾').setStyle(ButtonStyle.Success))]}));
         }
         const {rows: pending} = await db.query(`SELECT DISTINCT week::text AS week FROM mainly_pet_entries WHERE guild_id=$1 AND week<$2 AND week>=DATE '2026-11-30' UNION SELECT week::text FROM mainly_pet_announcements WHERE guild_id=$1 AND week<$2 AND week>=DATE '2026-11-30' ORDER BY week`,[guild.id,week]);
         const weeks = pending.map(r=>r.week);
@@ -53,15 +54,19 @@ async function tick(client) {
           if(result.announced) continue;
           await disable(w,'submit'); await disable(w,'vote');
           const {rows:[winner]} = result.entry_id ? await db.query('SELECT owner_id,pet_name,photo FROM mainly_pet_entries WHERE id=$1',[result.entry_id]) : {rows:[]};
+          if(!winner) {
+            await db.query('UPDATE mainly_pet_results SET announced=TRUE WHERE guild_id=$1 AND week=$2',[guild.id,w]);
+            continue;
+          }
           const member = winner ? await guild.members.fetch(winner.owner_id).catch(e=>{if(e.code===10007)return null;throw e;}) : null;
           let card;
           if(member) card = await createPetCard(member,winner.pet_name,result.votes,winner.photo);
           const role = await guild.roles.fetch(PET_ROLE_ID);
           if(!role) throw new Error('Proud Pet Parent role not found');
           await guild.members.fetch();
-          for(const old of role.members.values()) if(old.id!==member?.id) await old.roles.remove(role);
+          for(const old of role.members.values()) if(member && old.id!==member.id) await old.roles.remove(role);
           if(member && !member.roles.cache.has(role.id)) await member.roles.add(role);
-          await publish(w,'winner',marker=>({embeds:[embed(winner?'🏆 We hebben een winnaar!':'🐾 De stemming is gesloten!',winner?`Gefeliciteerd <@${winner.owner_id}>! **${winner.pet_name}** is onze Mainly Pet of the Week met ${result.votes} ${result.votes===1?'stem':'stemmen'}! 💗`:'Deze week zijn er geen geldige stemmen uitgebracht. Volgende week proberen we het opnieuw!',marker)],...(card?{files:[new AttachmentBuilder(card,{name:'pet-of-the-week.png'})]}:{})}));
+          await publish(w,'winner',marker=>({embeds:[embed(winner?'🏆 We hebben een winnaar!':'🐾 De stemming is gesloten!',winner?`Gefeliciteerd <@${winner.owner_id}>! **${winner.pet_name}** is onze Mainly Pet of the Week${result.votes===0?' als enige deelnemer':` met ${result.votes} ${result.votes===1?'stem':'stemmen'}`}! 💗`:'Deze week zijn er geen geldige stemmen uitgebracht. Volgende week proberen we het opnieuw!',marker)],...(card?{files:[new AttachmentBuilder(card,{name:'pet-of-the-week.png'})]}:{})}));
           await db.query('UPDATE mainly_pet_results SET announced=TRUE WHERE guild_id=$1 AND week=$2',[guild.id,w]);
         }
       } finally { await db.query('SELECT pg_advisory_unlock(hashtext($1))',[`pet-scheduler:${guild.id}`]); }

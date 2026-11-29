@@ -19,13 +19,14 @@ export default {
       const guild = interaction.guildId, user = interaction.user.id, action = interaction.options.getSubcommand();
       if (action === 'submit') {
         await submitPet(guild,user,interaction.options.getString('naam',true),interaction.options.getAttachment('foto',true));
-        return reply('🐾 Je huisdiertje is aangemeld! Zondag om 09:00 opent de stemming.');
+        return reply('🐾 Je huisdiertje is aangemeld! Zondag om 09:00 opent de stemming als er meerdere deelnemers zijn.');
       }
       if (action === 'vote') {
         const {week,phase} = petWeek();
         if (phase !== 'vote') return reply('Stemmen kan zondag van 09:00 tot 20:00.');
         const entries = await listPets(guild,week);
         if (!entries.length) return reply('Er zijn geen deelnemers.');
+        if (entries.length===1) return reply('Er is één deelnemer. Deze wint automatisch om 20:00.');
         return interaction.editReply({content:'🐾 Bekijk de deelnemers via het stembericht in dit kanaal.',allowedMentions:{parse:[]}});
       }
       const pool = await petPool();
@@ -34,11 +35,10 @@ export default {
         return reply(`🐾 **Jouw statistieken**\nInzendingen: ${r.entries}\nUitgebrachte stemmen: ${r.voted}\nGewonnen rondes: ${r.wins}`);
       }
       const {rows} = await pool.query(`SELECT to_char(r.week,'DD-MM-YYYY') AS week,e.pet_name,e.owner_id,r.votes FROM mainly_pet_results r JOIN mainly_pet_entries e ON e.id=r.entry_id WHERE r.guild_id=$1 ORDER BY r.week DESC LIMIT $2`,[guild,action==='winner'?1:10]);
-      return reply(rows.length ? '🏆 **'+(action==='winner'?'Laatste winnaar':'Hall of Fame')+'**\n'+rows.map(r=>`${r.week} — ${r.pet_name} (<@${r.owner_id}>) · ${r.votes} stemmen`).join('\n') : 'Er zijn nog geen winnaars.');
+      return reply(rows.length ? '🏆 **'+(action==='winner'?'Laatste winnaar':'Hall of Fame')+'**\n'+rows.map(r=>`${r.week} — ${r.pet_name} (<@${r.owner_id}>)${Number(r.votes)>0 ? ` · ${r.votes} ${Number(r.votes)===1 ? 'stem' : 'stemmen'}` : ''}`).join('\n') : 'Er zijn nog geen winnaars.');
     } catch (error) {
       console.error('Mainly Pets command:',error);
       return reply('🐾 '+(error.message || 'Er ging iets mis.'));
     }
   }
 };
-

@@ -49,8 +49,7 @@ export async function createPetCard(member, petName, votes, petPhoto) {
     ctx.fillText(value, x, y, maxWidth);
   }
   text(member.user.username, 227, 520, 45, 365, 'PetHiguen');
-  text(`${Number(votes).toLocaleString('nl-NL')} ${Number(votes) === 1 ? 'stem' : 'stemmen'}`, 227, 620, 32, 365, 'PetPoppins');
+  if (Number(votes) > 0) text(`${Number(votes).toLocaleString('nl-NL')} ${Number(votes) === 1 ? 'stem' : 'stemmen'}`, 227, 620, 32, 365, 'PetPoppins');
   text(petName, 990, 838, 76, 1050, 'PetHiguen');
   return canvas.toBuffer('image/png');
 }
-

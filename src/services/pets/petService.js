@@ -93,6 +93,8 @@ export async function votePet(guildId,voterId,week,entryId) {
   if(!/^\d+$/.test(String(entryId))) throw new Error('Ongeldige deelnemer.');
   return transaction(guildId,week,async db=>{
     const current=petWeek(); if(current.week!==week || current.phase!=='vote') throw new Error('Deze stemming is niet geopend.');
+    const count=await db.query('SELECT count(*)::int AS total FROM mainly_pet_entries WHERE guild_id=$1 AND week=$2',[guildId,week]);
+    if(count.rows[0].total<2) throw new Error('Deze week is geen stemming nodig.');
     const {rows}=await db.query('SELECT owner_id FROM mainly_pet_entries WHERE guild_id=$1 AND week=$2 AND id=$3',[guildId,week,entryId]);
     if(!rows.length) throw new Error('Deelnemer niet gevonden.');
     if(rows[0].owner_id===voterId) throw new Error('Je mag niet op je eigen huisdier stemmen.');
@@ -107,7 +109,7 @@ export async function closePetWeek(guildId,week) {
     if(existing.rowCount) return existing.rows[0];
     const {rows}=await db.query(`SELECT e.id,count(v.voter_id)::int AS votes FROM mainly_pet_entries e LEFT JOIN mainly_pet_votes v ON v.guild_id=e.guild_id AND v.week=e.week AND v.entry_id=e.id WHERE e.guild_id=$1 AND e.week=$2 GROUP BY e.id ORDER BY votes DESC`,[guildId,week]);
     const tied=rows.filter(r=>r.votes>0 && r.votes===rows[0]?.votes);
-    const winner=tied.length?tied[randomInt(tied.length)]:null;
+    const winner=rows.length===1?rows[0]:tied.length?tied[randomInt(tied.length)]:null;
     const result=await db.query('INSERT INTO mainly_pet_results(guild_id,week,entry_id,votes) VALUES($1,$2,$3,$4) RETURNING *',[guildId,week,winner?.id??null,winner?.votes??0]); return result.rows[0];
   });
 }

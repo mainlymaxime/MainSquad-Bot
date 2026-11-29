@@ -66,7 +66,7 @@ async function tick(client) {
           await guild.members.fetch();
           for(const old of role.members.values()) if(member && old.id!==member.id) await old.roles.remove(role);
           if(member && !member.roles.cache.has(role.id)) await member.roles.add(role);
-          await publish(w,'winner',marker=>({embeds:[embed(winner?'🏆 We hebben een winnaar!':'🐾 De stemming is gesloten!',winner?`Gefeliciteerd <@${winner.owner_id}>! **${winner.pet_name}** is onze Mainly Pet of the Week${result.votes===0?' als enige deelnemer':` met ${result.votes} ${result.votes===1?'stem':'stemmen'}`}! 💗`:'Deze week zijn er geen geldige stemmen uitgebracht. Volgende week proberen we het opnieuw!',marker)],...(card?{files:[new AttachmentBuilder(card,{name:'pet-of-the-week.png'})]}:{})}));
+          await publish(w,'winner',marker=>({embeds:[embed(winner?'🏆 We hebben een winnaar!':'🐾 De stemming is gesloten!',winner?`Gefeliciteerd <@${winner.owner_id}>! **${winner.pet_name}** is onze Mainly Pet of the Week${Number(result.votes)===0?'':` met ${result.votes} ${result.votes===1?'stem':'stemmen'}`}! 💗`:'Deze week zijn er geen geldige stemmen uitgebracht. Volgende week proberen we het opnieuw!',marker)],...(card?{files:[new AttachmentBuilder(card,{name:'pet-of-the-week.png'})]}:{})}));
           await db.query('UPDATE mainly_pet_results SET announced=TRUE WHERE guild_id=$1 AND week=$2',[guild.id,w]);
         }
       } finally { await db.query('SELECT pg_advisory_unlock(hashtext($1))',[`pet-scheduler:${guild.id}`]); }

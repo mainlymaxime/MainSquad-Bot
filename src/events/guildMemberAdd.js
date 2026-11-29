@@ -26,164 +26,8 @@ export default {
         
         const config = await getGuildConfig(member.client, guild.id);
         const welcomeConfig = await getWelcomeConfig(member.client, guild.id);
-        const welcomeChannelId = welcomeConfig?.channelId;
+        await sendWelcome(member, welcomeConfig);
 
-        if (welcomeConfig?.enabled && welcomeChannelId) {
-            const channel = guild.channels.cache.get(welcomeChannelId);
-            const me = guild.members.me;
-
-            const permissions =
-                channel?.isTextBased?.() && me
-                    ? channel.permissionsFor(me)
-                    : null;
-
-            if (
-                permissions?.has([
-                    PermissionFlagsBits.ViewChannel,
-                    PermissionFlagsBits.SendMessages
-                ])
-            ) {
-                const formatData = {
-                    user,
-                    guild,
-                    member
-                };
-
-                const welcomeMessage = formatWelcomeMessage(
-                    welcomeConfig.welcomeMessage ||
-                    welcomeConfig.welcomeEmbed?.description ||
-                    botConfig.welcome?.defaultWelcomeMessage ||
-                    'Welcome {user} to {server}!',
-                    formatData
-                );
-
-                const messageContent =
-                    welcomeConfig.welcomePing
-                        ? user.toString()
-                        : null;
-
-                const embedTitle = formatWelcomeMessage(
-                    welcomeConfig.welcomeEmbed?.title ||
-                    '🎉 Welcome!',
-                    formatData
-                );
-
-                const embedFooter =
-                    welcomeConfig.welcomeEmbed?.footer
-                        ? formatWelcomeMessage(
-                            welcomeConfig.welcomeEmbed.footer,
-                            formatData
-                        )
-                        : `Welcome to ${guild.name}!`;
-
-                const canEmbed =
-                    permissions.has(
-                        PermissionFlagsBits.EmbedLinks
-                    );
-
-                if (!canEmbed) {
-                    await channel.send({
-                        content:
-                            messageContent ||
-                            welcomeMessage
-                    });
-                } else {
-                    const embed = new EmbedBuilder()
-                        .setColor(
-                            welcomeConfig.welcomeEmbed?.color ||
-                            getColor('success')
-                        )
-                        .setTitle(embedTitle)
-                        .setDescription(welcomeMessage)
-                        .setThumbnail(
-                            user.displayAvatarURL()
-                        )
-                        .addFields(
-                            {
-                                name: 'User',
-                                value: `${user.tag} (${user.id})`,
-                                inline: true
-                            },
-                            {
-                                name: 'Member Count',
-                                value:
-                                    guild.memberCount.toString(),
-                                inline: true
-                            }
-                        )
-                        .setTimestamp()
-                        .setFooter({
-                            text: embedFooter
-                        });
-                    
-                    if (welcomeConfig.welcomeImage) {
-                        embed.setImage(
-                            welcomeConfig.welcomeImage
-                        );
-                    } else if (
-                        welcomeConfig.welcomeEmbed?.image?.url
-                    ) {
-                        embed.setImage(
-                            welcomeConfig.welcomeEmbed.image.url
-                        );
-                    }
-
-                    // =====================================================
-                    // WELCOME BUTTONS
-                    // =====================================================
-
-                    const rulesButton =
-                        new ButtonBuilder()
-                            .setLabel('Lees de regels')
-                            .setEmoji('📜')
-                            .setStyle(ButtonStyle.Link)
-                            .setURL(
-                                `https://discord.com/channels/${guild.id}/1225514970108923934`
-                            );
-
-                    const birthdayButton =
-                        new ButtonBuilder()
-                            .setCustomId('welcome_birthday')
-                            .setLabel('Verjaardag toevoegen')
-                            .setEmoji('🎂')
-                            .setStyle(ButtonStyle.Primary);
-
-                    const twitchButton =
-                        new ButtonBuilder()
-                            .setCustomId('welcome_twitch')
-                            .setLabel('Twitch koppelen')
-                            .setEmoji('💜')
-                            .setStyle(ButtonStyle.Primary);
-
-                    const welcomeButtons =
-                        new ActionRowBuilder()
-                            .addComponents(
-                                rulesButton,
-                                birthdayButton,
-                                twitchButton
-                            );
-                    
-                    const acceptRulesButton = new ButtonBuilder()
-                        .setCustomId(`welcome_accept_rules:${user.id}`)
-                        .setLabel('Ik accepteer de serverregels en ben 18+')
-                        .setEmoji('✅')
-                        .setStyle(ButtonStyle.Success);
-
-                    const acceptanceRow = new ActionRowBuilder()
-                        .addComponents(acceptRulesButton);
-
-                    await channel.send({
-                        content: messageContent,
-                        embeds: [embed],
-                        components: [
-                            welcomeButtons,
-                            acceptanceRow
-                        ]
-                    });
-                }
-            }
-        }
-        
         // =========================================================
         // AUTO ROLE
         // =========================================================
@@ -447,4 +291,167 @@ async function assignRoleSafely(
             error
         );
     }
+}
+export async function sendWelcome(member, welcomeConfig, targetChannel = null, test = false) {
+    const { guild, user } = member;
+    const welcomeChannelId = welcomeConfig?.channelId;
+        if ((welcomeConfig?.enabled || test) && (welcomeChannelId || targetChannel)) {
+            const channel = targetChannel || guild.channels.cache.get(welcomeChannelId);
+            const me = guild.members.me;
+
+            const permissions =
+                channel?.isTextBased?.() && me
+                    ? channel.permissionsFor(me)
+                    : null;
+
+            if (
+                permissions?.has([
+                    PermissionFlagsBits.ViewChannel,
+                    PermissionFlagsBits.SendMessages
+                ])
+            ) {
+                const formatData = {
+                    user,
+                    guild,
+                    member
+                };
+
+                const welcomeMessage = formatWelcomeMessage(
+                    welcomeConfig.welcomeMessage ||
+                    welcomeConfig.welcomeEmbed?.description ||
+                    botConfig.welcome?.defaultWelcomeMessage ||
+                    'Welcome {user} to {server}!',
+                    formatData
+                );
+
+                const messageContent =
+                    welcomeConfig.welcomePing
+                        ? user.toString()
+                        : null;
+
+                const embedTitle = formatWelcomeMessage(
+                    welcomeConfig.welcomeEmbed?.title ||
+                    '🎉 Welcome!',
+                    formatData
+                );
+
+                const embedFooter =
+                    welcomeConfig.welcomeEmbed?.footer
+                        ? formatWelcomeMessage(
+                            welcomeConfig.welcomeEmbed.footer,
+                            formatData
+                        )
+                        : `Welcome to ${guild.name}!`;
+
+                const canEmbed =
+                    permissions.has(
+                        PermissionFlagsBits.EmbedLinks
+                    );
+
+                if (!canEmbed) {
+                    await channel.send({
+                        content:
+                            messageContent ||
+                            welcomeMessage
+                    });
+                } else {
+                    const embed = new EmbedBuilder()
+                        .setColor(
+                            welcomeConfig.welcomeEmbed?.color ||
+                            getColor('success')
+                        )
+                        .setTitle(embedTitle)
+                        .setDescription(welcomeMessage)
+                        .setThumbnail(
+                            user.displayAvatarURL()
+                        )
+                        .addFields(
+                            {
+                                name: 'User',
+                                value: `${user.tag} (${user.id})`,
+                                inline: true
+                            },
+                            {
+                                name: 'Member Count',
+                                value:
+                                    guild.memberCount.toString(),
+                                inline: true
+                            }
+                        )
+                        .setTimestamp()
+                        .setFooter({
+                            text: embedFooter
+                        });
+                    
+                    if (welcomeConfig.welcomeImage) {
+                        embed.setImage(
+                            welcomeConfig.welcomeImage
+                        );
+                    } else if (
+                        welcomeConfig.welcomeEmbed?.image?.url
+                    ) {
+                        embed.setImage(
+                            welcomeConfig.welcomeEmbed.image.url
+                        );
+                    }
+
+                    // =====================================================
+                    // WELCOME BUTTONS
+                    // =====================================================
+
+                    const rulesButton =
+                        new ButtonBuilder()
+                            .setLabel('Lees de regels')
+                            .setEmoji('📜')
+                            .setStyle(ButtonStyle.Link)
+                            .setURL(
+                                `https://discord.com/channels/${guild.id}/1225514970108923934`
+                            );
+
+                    const birthdayButton =
+                        new ButtonBuilder()
+                            .setCustomId('welcome_birthday')
+                            .setLabel('Verjaardag toevoegen')
+                            .setEmoji('🎂')
+                            .setStyle(ButtonStyle.Primary);
+
+                    const twitchButton =
+                        new ButtonBuilder()
+                            .setCustomId('welcome_twitch')
+                            .setLabel('Twitch koppelen')
+                            .setEmoji('💜')
+                            .setStyle(ButtonStyle.Primary);
+
+                    if (test) { birthdayButton.setDisabled(true); twitchButton.setDisabled(true); }
+
+                    const welcomeButtons =
+                        new ActionRowBuilder()
+                            .addComponents(
+                                rulesButton,
+                                birthdayButton,
+                                twitchButton
+                            );
+                    
+                    const acceptRulesButton = new ButtonBuilder()
+                        .setCustomId(`welcome_accept_rules:${user.id}${test ? ":test" : ""}`)
+                        .setLabel('Ik accepteer de serverregels en ben 18+')
+                        .setEmoji('✅')
+                        .setStyle(ButtonStyle.Success);
+
+                    const acceptanceRow = new ActionRowBuilder()
+                        .addComponents(acceptRulesButton);
+
+                    await channel.send({
+                        content: test ? `🧪 TEST — ${user}` : messageContent,
+                        allowedMentions: test ? { parse: [] } : undefined,
+                        embeds: [embed],
+                        components: [
+                            welcomeButtons,
+                            acceptanceRow
+                        ]
+                    });
+                }
+            }
+        }
+        
 }

@@ -46,33 +46,7 @@
     } from './config/database/schemaVersion.js';
 
     const WEEKLY_REMINDER_CHANNEL_ID = '1225514970108923940';
-    const COMMUNITY_CHAT_CHANNEL_ID = '1225514970108923940';
-
-    const GOOD_MORNING_MESSAGES = [
-      'Goedemorgen MainSquad! 💗 Nieuwe dag, nieuwe kansen om ongegeneerd te yappen. 😂☀️',
-      'Mogguh MainSquad! ☀️💗 Hoop dat jullie vandaag een beetje functioneren. 😂',
-      'Goedemorgen lieverds! 💗 Maak er een fijne dag van vandaag. 🌸',
-      'Rise & shine MainSquad! ☀️ Of gewoon rise… shine komt later wel. 😂💗',
-      'Goedemorgen allemaal! 🌸💗 Wie is er al wakker en wie doet alleen alsof? 👀',
-      'Morning MainSquad! 💗 Tijd om deze dag weer op pure chaos en goede vibes te overleven. 😂',
-      'Goedemorgen yappers! ☀️💗 Nieuwe dag, zelfde gezellige bende. 🫶',
-      'Hallooo wakker worden MainSquad! 😂☀️ Ik wens jullie een hele fijne dag vandaag. 💗',
-      'Goedemorgen! 💗 Maak er wat leuks van vandaag — of doe in ieder geval een poging. 😂🌸',
-      'Mogguhhh MainSquad! ☀️💗 Kom maar door met de ochtendchaos. 😂'
-    ];
-
-    const GOOD_NIGHT_MESSAGES = [
-      'Slaaplekker MainSquad! 🌙💗 Tijd om die hersencellen even op te laden. 😂',
-      'Welterusten lieverds! 💗 Morgen weer een nieuwe dag om gezellig chaos te veroorzaken. 🌙',
-      'Slaaplekker allemaal! 🌙✨ Leg die telefoon nou maar weg… ja jij ook. 👀😂',
-      'Goodnight MainSquad! 💗 Hopelijk slapen jullie lekker en worden jullie morgen iets minder moe wakker. 😂',
-      'Welterusten yappers! 🌙💗 De chat loopt morgen niet weg, beloofd. 🫶',
-      'Slaaplekker! 💗 Voor vandaag is het mooi geweest. Morgen yappen we verder. 😂🌙',
-      'MainSquad, tijd om te gaan nestelen. 😂🌙 Slaap lekker allemaal! 💗',
-      'Welterusten lieverds! 🌸💗 Droom iets leuks en tot morgen!',
-      'Slaaplekker MainSquad! 🌙✨ Oogjes dicht, Discord morgen weer. 😂💗',
-      'Goodnighttt 💗🌙 Dankjewel voor weer een dag gezelligheid. Tot morgen MainSquad! 🫶'
-    ];
+    const ADMIN_STATUS_CHANNEL_ID = '1576445659081609346';
 
     class TitanBot extends Client {
       constructor() {
@@ -589,14 +563,25 @@
           )
         );
 
-        // MainSquad weekly community reminder
-        // Iedere donderdag om 09:00 Belgische tijd
+        // MainSquad community reminder: om de twee weken
+        // Donderdag 09:00 Belgische tijd, vanaf 3 december 2026
         cron.schedule(
           '0 9 * * 4',
           runSafeTask(
-            'weekly_community_reminder',
-            () =>
-              this.sendWeeklyCommunityReminder()
+            'biweekly_community_reminder',
+            () => {
+              const localDate = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Europe/Brussels',
+                year: 'numeric', month: '2-digit', day: '2-digit'
+              }).formatToParts(new Date());
+              const parts = Object.fromEntries(localDate.map(({ type, value }) => [type, value]));
+              const today = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
+              const anchor = Date.UTC(2026, 11, 3);
+              const days = (today - anchor) / 86400000;
+              if (days >= 0 && days % 14 === 0) {
+                return this.sendWeeklyCommunityReminder();
+              }
+            }
           ),
           {
             timezone:
@@ -604,38 +589,14 @@
           }
         );
 
-        // Iedere ochtend om 06:00 Belgische tijd
+        // Bot status: iedere dag om 08:00 en 20:00 Belgische tijd
         cron.schedule(
-          '0 6 * * *',
+          '0 8,20 * * *',
           runSafeTask(
-            'daily_good_morning',
-            () =>
-              this.sendRandomCommunityMessage(
-                GOOD_MORNING_MESSAGES,
-                'community:last_good_morning'
-              )
+            'daily_bot_status',
+            () => this.sendBotStatus()
           ),
-          {
-            timezone:
-              'Europe/Brussels'
-          }
-        );
-
-        // Iedere avond om 21:00 Belgische tijd
-        cron.schedule(
-          '0 21 * * *',
-          runSafeTask(
-            'daily_good_night',
-            () =>
-              this.sendRandomCommunityMessage(
-                GOOD_NIGHT_MESSAGES,
-                'community:last_good_night'
-              )
-          ),
-          {
-            timezone:
-              'Europe/Brussels'
-          }
+          { timezone: 'Europe/Brussels' }
         );
 
         startupLog(
@@ -643,20 +604,16 @@
         );
 
         startupLog(
-          '☀️ Daily MainSquad good morning: 06:00 Europe/Brussels'
+          '💗 Biweekly MainSquad reminder: Thursday 09:00 Europe/Brussels'
         );
 
         startupLog(
-          '💗 Weekly MainSquad reminder: Thursday 09:00 Europe/Brussels'
-        );
-
-        startupLog(
-          '🌙 Daily MainSquad good night: 21:00 Europe/Brussels'
+          '🟢 Bot status: 08:00 and 20:00 Europe/Brussels'
         );
       }
 
       // =========================================================
-      // WEEKLY MAINSQUAD REMINDER
+      // BIWEEKLY MAINSQUAD REMINDER
       // =========================================================
 
       async sendWeeklyCommunityReminder() {
@@ -737,105 +694,37 @@
           });
 
           logger.info(
-            `✅ Weekly MainSquad reminder sent to channel ${WEEKLY_REMINDER_CHANNEL_ID}`
+            `✅ Biweekly MainSquad reminder sent to channel ${WEEKLY_REMINDER_CHANNEL_ID}`
           );
 
         } catch (error) {
           logger.error(
-            'Failed to send weekly MainSquad reminder:',
+            'Failed to send biweekly MainSquad reminder:',
             error
           );
         }
       }
 
       // =========================================================
-      // DAILY COMMUNITY MESSAGES
+      // DAILY BOT STATUS
       // =========================================================
 
-      async sendRandomCommunityMessage(messages, databaseKey) {
-        try {
-          const channel =
-            await this.channels
-              .fetch(
-                COMMUNITY_CHAT_CHANNEL_ID
-              )
-              .catch(
-                () => null
-              );
+      async sendBotStatus() {
+        if (!this.isReady()) return;
 
-          if (
-            !channel ||
-            !channel.isTextBased()
-          ) {
-            logger.warn(
-              `Community chat channel ${COMMUNITY_CHAT_CHANNEL_ID} not found or is not text based`
-            );
-            return;
-          }
+        const channel = await this.channels.fetch(ADMIN_STATUS_CHANNEL_ID);
 
-          if (
-            !Array.isArray(messages) ||
-            messages.length === 0
-          ) {
-            logger.warn(
-              'No community messages configured'
-            );
-            return;
-          }
-
-          let previousIndex = null;
-
-          try {
-            previousIndex =
-              await this.db.get(
-                databaseKey
-              );
-          } catch (error) {
-            logger.warn(
-              `Could not read previous community message index for ${databaseKey}`
-            );
-          }
-
-          let index;
-
-          do {
-            index =
-              Math.floor(
-                Math.random() *
-                messages.length
-              );
-          } while (
-            messages.length > 1 &&
-            Number(previousIndex) ===
-              index
-          );
-
-          await channel.send({
-            content:
-              messages[index]
-          });
-
-          try {
-            await this.db.set(
-              databaseKey,
-              index
-            );
-          } catch (error) {
-            logger.warn(
-              `Could not save community message index for ${databaseKey}`
-            );
-          }
-
-          logger.info(
-            `✅ Scheduled community message sent to channel ${COMMUNITY_CHAT_CHANNEL_ID}`
-          );
-
-        } catch (error) {
-          logger.error(
-            'Failed to send scheduled community message:',
-            error
-          );
+        if (!channel || !channel.isTextBased() || typeof channel.send !== 'function') {
+          logger.warn(`Bot status channel ${ADMIN_STATUS_CHANNEL_ID} not found or is not sendable`);
+          return;
         }
+
+        await channel.send({
+          content: '🟢 **MainSquad Bot Status**\nIk doe het nog hoor! 💗',
+          allowedMentions: { parse: [] }
+        });
+
+        logger.info(`✅ Bot status sent to channel ${ADMIN_STATUS_CHANNEL_ID}`);
       }
 
       // =========================================================

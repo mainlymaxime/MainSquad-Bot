@@ -187,6 +187,16 @@
             logger.error('Failed to start Mainly Pets scheduler:', error);
           }
 
+          // Mainly Gaming: isolate startup errors from the rest of the bot.
+          try {
+            const { startGamingScheduler, stopGamingScheduler } = await import('./services/gaming/gamingScheduler.js');
+            this.stopGamingScheduler = stopGamingScheduler;
+            startGamingScheduler(this);
+            startupLog('🎮 Mainly Gaming scheduler started');
+          } catch (error) {
+            logger.error('Failed to start Mainly Gaming scheduler:', error);
+          }
+
         } catch (error) {
           logger.error(
             'Failed to start bot:',
@@ -938,6 +948,8 @@
         );
 
         try {
+          this.stopGamingScheduler?.();
+
           logger.info(
             'Stopping cron jobs...'
           );

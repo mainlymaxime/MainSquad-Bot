@@ -1,6 +1,4 @@
 
-
-
 import { logger, startupLog } from "../utils/logger.js";
 import { getFromDb } from "../utils/database.js";
 import { pgDb } from "../utils/postgresDatabase.js";
@@ -95,7 +93,7 @@ async function checkMainly(client, pool, channel) {
       color: 0xc27080,
       title: "🔴 MainlyMaxime is LIVE! 🩷",
       description: "Hiya! ya gurl is nu Live 🩷\n\nKom je chillen en yappen? ✨\n\n*Wist jij dat je door te kijken punten verzameld? Deze zijn mega handig voor de opkomende give-aways!* 🎁",
-      image: { url: "https://cdn.discordapp.com/attachments/1325895597458325536/1575539717368193126/Ya_gurl_is_live_1.png?ex=6b09a734&is=6b0855b4&hm=b02354375e43f5cdb899dbccf262739390f94e5439151c864b9b029623ffdb0f&" },
+      image: { url: "https://cdn.discordapp.com/attachments/1325895597458325536/1576800830756094122/image.png?ex=6b0e3db5&is=6b0cec35&hm=4b48dd7dd633e0225fcbe808263c66583db38041b4de6237f9b73e69202de923&" },
       footer: { text: "MainSquad 🩷 • MainlyMaxime" }, timestamp: new Date()
     }], components: button("mainlymaxime")
   });
@@ -147,7 +145,3 @@ export async function initTwitch(client) {
   void tick();
   setInterval(tick, 60000);
 }
-
-
-
-

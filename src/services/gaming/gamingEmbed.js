@@ -12,27 +12,41 @@ import {
 } from './gamingService.js';
 
 export function buildGamingMessage(event, members = []) {
-  const players = members.filter(m => m.member_type === 'player');
-  const reserves = members.filter(m => m.member_type === 'reserve');
-  const costreamers = members.filter(m => m.member_type === 'costream');
+  const players = members.filter(
+    m => m.member_type === 'player'
+  );
+
+  const reserves = members.filter(
+    m => m.member_type === 'reserve'
+  );
+
+  const costreamers = members.filter(
+    m => m.member_type === 'costream'
+  );
 
   const timestamp = Math.floor(
     new Date(event.scheduled_at).getTime() / 1000
   );
 
-  const closed = event.status !== 'active';
+  const closed =
+    event.status !== 'active' ||
+    new Date(event.scheduled_at).getTime() <= Date.now();
 
   const embed = new EmbedBuilder()
     .setColor(GAMING_COLOR)
     .setTitle(
       event.is_streaming
         ? '🔴 Going live!'
-        : '🎮 Who’s joining?'
+        : event.allow_costream && !event.looking_for_players
+          ? '🎥 Let’s co-stream!'
+          : '🎮 Who’s joining?'
     )
     .setDescription(
       event.is_streaming
         ? `<@${event.host_id}> gaat livestreamen!`
-        : `<@${event.host_id}> wil samen gamen!`
+        : event.allow_costream && !event.looking_for_players
+          ? `<@${event.host_id}> zoekt iemand om samen te streamen!`
+          : `<@${event.host_id}> wil samen gamen!`
     )
     .addFields(
       {
@@ -70,8 +84,8 @@ export function buildGamingMessage(event, members = []) {
 
   if (event.allow_costream) {
     embed.addFields({
-      name: '🎥 Co-streaming',
-      value: 'Available for duo- & co-streaming!'
+      name: '💗 Available for co-streaming',
+      value: 'Open voor duo- & co-streams!'
     });
   }
 
@@ -90,9 +104,27 @@ export function buildGamingMessage(event, members = []) {
       squad.push(`➕ ${available} vrije plek(ken)`);
     }
 
-    embed.addFields({
-      name: `👥 Squad — ${players.length + 1}/${event.max_players + 1}`,
-      value: squad.join('\n')
+    const chunks = [];
+    let chunk = '';
+
+    for (const line of squad) {
+      if ((chunk + '\n' + line).length > 1024) {
+        chunks.push(chunk);
+        chunk = '';
+      }
+
+      chunk += (chunk ? '\n' : '') + line;
+    }
+
+    if (chunk) chunks.push(chunk);
+
+    chunks.forEach((value, index) => {
+      embed.addFields({
+        name: index === 0
+          ? `👥 Squad — ${players.length + 1}/${event.max_players + 1}`
+          : '👥 Squad — vervolg',
+        value
+      });
     });
   }
 
@@ -122,7 +154,9 @@ export function buildGamingMessage(event, members = []) {
   }
 
   const statuses = {
-    active: '🟢 Open voor aanmeldingen',
+    active: closed
+      ? '🔒 Aanmeldingen gesloten'
+      : '🟢 Open voor aanmeldingen',
     started: '🎮 Activiteit begonnen',
     cancelled: '❌ Geannuleerd',
     completed: '🏁 Afgelopen'
@@ -133,7 +167,10 @@ export function buildGamingMessage(event, members = []) {
     value: statuses[event.status] || 'Onbekend'
   });
 
-  if (event.status === 'cancelled') {
+  if (
+    event.status === 'cancelled' ||
+    event.status === 'completed'
+  ) {
     embed.setColor(0x747474);
   }
 
@@ -142,7 +179,7 @@ export function buildGamingMessage(event, members = []) {
   if (event.looking_for_players) {
     buttons.push(
       new ButtonBuilder()
-        .setCustomId(`gaming_join_${event.id}`)
+        .setCustomId(`gaming_action:join:${event.id}`)
         .setLabel(
           players.length >= event.max_players
             ? 'Squad vol'
@@ -159,8 +196,12 @@ export function buildGamingMessage(event, members = []) {
   if (event.allow_reserves) {
     buttons.push(
       new ButtonBuilder()
-        .setCustomId(`gaming_reserve_${event.id}`)
-        .setLabel('Reserve')
+        .setCustomId(`gaming_action:reserve:${event.id}`)
+        .setLabel(
+          reserves.length >= event.max_reserves
+            ? 'Reserves vol'
+            : 'Reserve'
+        )
         .setEmoji('🙋')
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(
@@ -172,8 +213,12 @@ export function buildGamingMessage(event, members = []) {
   if (event.allow_costream) {
     buttons.push(
       new ButtonBuilder()
-        .setCustomId(`gaming_costream_${event.id}`)
-        .setLabel('Co-streamen')
+        .setCustomId(`gaming_action:costream:${event.id}`)
+        .setLabel(
+          costreamers.length >= event.max_costreamers
+            ? 'Co-stream vol'
+            : 'Co-streamen'
+        )
         .setEmoji('🎥')
         .setStyle(ButtonStyle.Primary)
         .setDisabled(
@@ -190,7 +235,7 @@ export function buildGamingMessage(event, members = []) {
   ) {
     buttons.push(
       new ButtonBuilder()
-        .setCustomId(`gaming_leave_${event.id}`)
+        .setCustomId(`gaming_action:leave:${event.id}`)
         .setLabel('Afmelden')
         .setStyle(ButtonStyle.Danger)
         .setDisabled(closed)
@@ -199,7 +244,7 @@ export function buildGamingMessage(event, members = []) {
 
   const management = [
     new ButtonBuilder()
-      .setCustomId(`gaming_manage_${event.id}`)
+      .setCustomId(`gaming_action:manage:${event.id}`)
       .setLabel('Beheer activiteit')
       .setEmoji('⚙️')
       .setStyle(ButtonStyle.Secondary)

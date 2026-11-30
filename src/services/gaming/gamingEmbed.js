@@ -1,0 +1,241 @@
+
+import {
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle
+} from 'discord.js';
+
+import {
+  GAMING_COLOR,
+  LIVE_HANGOUT_ID
+} from './gamingService.js';
+
+export function buildGamingMessage(event, members = []) {
+  const players = members.filter(m => m.member_type === 'player');
+  const reserves = members.filter(m => m.member_type === 'reserve');
+  const costreamers = members.filter(m => m.member_type === 'costream');
+
+  const timestamp = Math.floor(
+    new Date(event.scheduled_at).getTime() / 1000
+  );
+
+  const closed = event.status !== 'active';
+
+  const embed = new EmbedBuilder()
+    .setColor(GAMING_COLOR)
+    .setTitle(
+      event.is_streaming
+        ? '🔴 Going live!'
+        : '🎮 Who’s joining?'
+    )
+    .setDescription(
+      event.is_streaming
+        ? `<@${event.host_id}> gaat livestreamen!`
+        : `<@${event.host_id}> wil samen gamen!`
+    )
+    .addFields(
+      {
+        name: '🎮 Game',
+        value: event.game,
+        inline: true
+      },
+      {
+        name: '👑 Host',
+        value: `<@${event.host_id}>`,
+        inline: true
+      },
+      {
+        name: '📅 Wanneer?',
+        value: `<t:${timestamp}:F>\n<t:${timestamp}:R>`
+      }
+    )
+    .setFooter({
+      text: 'Mainly Gaming • MainSquad ♡'
+    });
+
+  if (event.is_streaming) {
+    embed.addFields({
+      name: '🎙️ Live Hangout',
+      value: `<#${LIVE_HANGOUT_ID}>`
+    });
+  }
+
+  if (event.stream_url) {
+    embed.addFields({
+      name: '🔴 Livestream',
+      value: `[Bekijk de stream](${event.stream_url})`
+    });
+  }
+
+  if (event.allow_costream) {
+    embed.addFields({
+      name: '🎥 Co-streaming',
+      value: 'Available for duo- & co-streaming!'
+    });
+  }
+
+  if (event.looking_for_players) {
+    const squad = [
+      `👑 <@${event.host_id}> — Host`,
+      ...players.map(m => `🎮 <@${m.user_id}>`)
+    ];
+
+    const available = Math.max(
+      0,
+      event.max_players - players.length
+    );
+
+    if (available > 0) {
+      squad.push(`➕ ${available} vrije plek(ken)`);
+    }
+
+    embed.addFields({
+      name: `👥 Squad — ${players.length + 1}/${event.max_players + 1}`,
+      value: squad.join('\n')
+    });
+  }
+
+  if (event.allow_reserves) {
+    embed.addFields({
+      name: `🙋 Reserves — ${reserves.length}/${event.max_reserves}`,
+      value: reserves.length
+        ? reserves.map(m => `<@${m.user_id}>`).join('\n')
+        : 'Nog geen reservespelers.'
+    });
+  }
+
+  if (event.allow_costream) {
+    embed.addFields({
+      name: `🎥 Co-streamers — ${costreamers.length}/${event.max_costreamers}`,
+      value: costreamers.length
+        ? costreamers.map(m => `<@${m.user_id}>`).join('\n')
+        : 'Nog geen co-streamers.'
+    });
+  }
+
+  if (event.description) {
+    embed.addFields({
+      name: '💬 Extra informatie',
+      value: event.description
+    });
+  }
+
+  const statuses = {
+    active: '🟢 Open voor aanmeldingen',
+    started: '🎮 Activiteit begonnen',
+    cancelled: '❌ Geannuleerd',
+    completed: '🏁 Afgelopen'
+  };
+
+  embed.addFields({
+    name: 'Status',
+    value: statuses[event.status] || 'Onbekend'
+  });
+
+  if (event.status === 'cancelled') {
+    embed.setColor(0x747474);
+  }
+
+  const buttons = [];
+
+  if (event.looking_for_players) {
+    buttons.push(
+      new ButtonBuilder()
+        .setCustomId(`gaming_join_${event.id}`)
+        .setLabel(
+          players.length >= event.max_players
+            ? 'Squad vol'
+            : 'Ik doe mee'
+        )
+        .setEmoji('🎮')
+        .setStyle(ButtonStyle.Success)
+        .setDisabled(
+          closed || players.length >= event.max_players
+        )
+    );
+  }
+
+  if (event.allow_reserves) {
+    buttons.push(
+      new ButtonBuilder()
+        .setCustomId(`gaming_reserve_${event.id}`)
+        .setLabel('Reserve')
+        .setEmoji('🙋')
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(
+          closed || reserves.length >= event.max_reserves
+        )
+    );
+  }
+
+  if (event.allow_costream) {
+    buttons.push(
+      new ButtonBuilder()
+        .setCustomId(`gaming_costream_${event.id}`)
+        .setLabel('Co-streamen')
+        .setEmoji('🎥')
+        .setStyle(ButtonStyle.Primary)
+        .setDisabled(
+          closed ||
+          costreamers.length >= event.max_costreamers
+        )
+    );
+  }
+
+  if (
+    event.looking_for_players ||
+    event.allow_costream ||
+    event.allow_reserves
+  ) {
+    buttons.push(
+      new ButtonBuilder()
+        .setCustomId(`gaming_leave_${event.id}`)
+        .setLabel('Afmelden')
+        .setStyle(ButtonStyle.Danger)
+        .setDisabled(closed)
+    );
+  }
+
+  const management = [
+    new ButtonBuilder()
+      .setCustomId(`gaming_manage_${event.id}`)
+      .setLabel('Beheer activiteit')
+      .setEmoji('⚙️')
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(
+        event.status === 'cancelled' ||
+        event.status === 'completed'
+      )
+  ];
+
+  if (event.is_streaming) {
+    management.push(
+      new ButtonBuilder()
+        .setLabel('Live Hangout')
+        .setEmoji('🔊')
+        .setStyle(ButtonStyle.Link)
+        .setURL(
+          `https://discord.com/channels/${event.guild_id}/${LIVE_HANGOUT_ID}`
+        )
+    );
+  }
+
+  const components = [];
+
+  if (buttons.length) {
+    components.push(
+      new ActionRowBuilder().addComponents(buttons)
+    );
+  }
+
+  components.push(
+    new ActionRowBuilder().addComponents(management)
+  );
+
+  return {
+    embeds: [embed],
+    components,
+    allowedMentions: { parse: [] }
+  };
+}
